@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reaction Timer — Portfolio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0F172A;
+      --surface:   #1E293B;
+      --surface2:  #263348;
+      --text:      #F1F5F9;
+      --text2:     #94A3B8;
+      --ready:     #10B981;
+      --waiting:   #F59E0B;
+      --result:    #3B82F6;
+      --error:     #EF4444;
+      --border:    rgba(148,163,184,.15);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── Layout ── */
+    #app {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      grid-template-columns: 1fr min(360px, 35vw);
+      height: 100vh;
+      gap: 0;
+    }
+
+    /* ── Header ── */
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(30,41,59,.8);
+      backdrop-filter: blur(12px);
+      z-index: 10;
+    }
+
+    header h1 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -.02em;
+    }
+
+    header h1 span { color: var(--ready); }
+
+    .header-badge {
+      font-size: .7rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text2);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 100px;
+    }
+
+    /* ── Canvas area ── */
+    #canvas-wrap {
+      position: relative;
+      overflow: hidden;
+      cursor: default;
+    }
+
+    #three-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Overlay cue */
+    #cue-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      pointer-events: none;
+      transition: opacity .35s ease;
+    }
+
+    #cue-icon {
+      font-size: 4rem;
+      line-height: 1;
+      filter: drop-shadow(0 0 20px currentColor);
+      transition: color .3s;
+    }
+
+    #cue-label {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -.02em;
+      text-align: center;
+      text-shadow: 0 2px 20px rgba(0,0,0,.6);
+      transition: color .3s;
+    }
+
+    #cue-sub {
+      font-size: .85rem;
+      color: var(--text2);
+      text-align: center;
+      max-width: 300px;
+    }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 20px 20px;
+      border-left: 1px solid var(--border);
+      background: rgba(30,41,59,.6);
+      backdrop-filter: blur(8px);
+      overflow-y: auto;
+    }
+
+    .card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .card-title {
+      font-size: .65rem;
+      font-weight: 600;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--text2);
+      margin-bottom: 14px;
+    }
+
+    /* State badge */
+    #state-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: .8rem;
+      font-weight: 600;
+      letter-spacing: .04em;
+      padding: 5px 12px 5px 8px;
+      border-radius: 100px;
+      transition: background .3s, color .3s;
+    }
+
+    #state-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Stats grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+    }
+
+    .stat-label {
+      font-size: .62rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text2);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.4rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text);
+    }
+
+    .stat-value.highlight { color: var(--ready); }
+    .stat-value.blue      { color: var(--result); }
+
+    /* Last result */
+    #last-result {
+      text-align: center;
+    }
+
+    #last-ms {
+      font-family: 'Poppins', sans-serif;
+      font-size: 3rem;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--result);
+      transition: color .3s;
+    }
+
+    #last-ms-unit {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text2);
+      margin-left: 3px;
+    }
+
+    #last-rating {
+      margin-top: 6px;
+      font-size: .8rem;
+      font-weight: 600;
+      color: var(--text2);
+      min-height: 1.2em;
+    }
+
+    /* History */
+    #history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    #history-list:empty::after {
+      content: 'No attempts yet';
+      font-size: .8rem;
+      color: var(--text2);
+      text-align: center;
+      padding: 10px 0;
+      display: block;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      background: var(--surface);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: .82rem;
+    }
+
+    .history-item .h-num { color: var(--text2); font-size: .72rem; }
+    .history-item .h-ms  { font-weight: 600; font-family: 'Poppins', sans-serif; }
+    .history-item .h-bar {
+      height: 4px;
+      border-radius: 2px;
+      background: var(--result);
+      flex: 1;
+      margin: 0 10px;
+      max-width: 80px;
+      opacity: .5;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 20px;
+      font-family: 'Poppins', sans-serif;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .12s, opacity .12s, box-shadow .2s;
+      letter-spacing: .01em;
+    }
+
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+    .btn-primary {
+      background: var(--ready);
+      color: #fff;
+      box-shadow: 0 4px 18px rgba(16,185,129,.35);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      box-shadow: 0 6px 24px rgba(16,185,129,.5);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface2);
+    }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--error);
+      border: 1px solid rgba(239,68,68,.3);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239,68,68,.08);
+    }
+
+    /* Instructions */
+    .instructions {
+      font-size: .78rem;
+      color: var(--text2);
+      line-height: 1.6;
+    }
+
+    .instructions li {
+      margin-left: 14px;
+      margin-bottom: 4px;
+    }
+
+    /* Footer */
+    footer {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 10px;
+      font-size: .68rem;
+      color: var(--text2);
+      border-top: 1px solid var(--border);
+      letter-spacing: .04em;
+    }
+
+    /* ── Animations ── */
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: .3; }
+    }
+
+    .pulsing { animation: pulse-dot 1s ease-in-out infinite; }
+
+    @keyframes flash-in {
+      from { opacity: 0; transform: scale(.8); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .flash-in { animation: flash-in .25s cubic-bezier(.22,1,.36,1) forwards; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      #app {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto auto;
+        overflow: hidden auto;
+      }
+
+      #canvas-wrap {
+        height: 55vw;
+        min-height: 220px;
+      }
+
+      #sidebar {
+        border-left: none;
+        border-top: 1px solid var(--border);
+        max-height: none;
+        overflow: visible;
+      }
+
+      html, body { overflow: auto; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <header>
+    <h1>Reaction <span>Timer</span></h1>
+    <span class="header-badge">Portfolio Demo</span>
+  </header>
+
+  <!-- 3D Canvas -->
+  <div id="canvas-wrap">
+    <canvas id="three-canvas"></canvas>
+    <div id="cue-overlay">
+      <div id="cue-icon">⬡</div>
+      <div id="cue-label">Ready to Test?</div>
+      <div id="cue-sub">Press <strong>Start</strong> in the panel, then click or tap here when the shape turns green.</div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar">
+
+    <!-- Status -->
+    <div class="card">
+      <div class="card-title">Status</div>
+      <span id="state-badge">
+        <span id="state-dot"></span>
+        <span id="state-text">Idle</span>
+      </span>
+    </div>
+
+    <!-- Controls -->
+    <div class="card">
+      <div class="card-title">Controls</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn btn-primary" id="btn-start">Start Game</button>
+        <button class="btn btn-secondary" id="btn-reset" disabled>Reset Session</button>
+      </div>
+    </div>
+
+    <!-- Last Result -->
+    <div class="card" id="result-card">
+      <div class="card-title">Last Result</div>
+      <div id="last-result">
+        <div><span id="last-ms">—</span><span id="last-ms-unit"></span></div>
+        <div id="last-rating">Start a round to see your result</div>
+      </div>
+    </div>
+
+    <!-- Session Stats -->
+    <div class="card">
+      <div class="card-title">Session Stats</div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Attempts</div>
+          <div class="stat-value" id="stat-count">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Best</div>
+          <div class="stat-value highlight" id="stat-best">—</div>
+        </div>
+        <div class="stat-box" style="grid-column:1/-1">
+          <div class="stat-label">Average</div>
+          <div class="stat-value blue" id="stat-avg">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="card">
+      <div class="card-title">History</div>
+      <div id="history-list"></div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="card">
+      <div class="card-title">How to Play</div>
+      <ul class="instructions">
+        <li>Click <strong>Start Game</strong> to begin a round.</li>
+        <li>Watch the 3D scene — it will turn <strong style="color:var(--waiting)">amber</strong> when the timer is running.</li>
+        <li>Click or tap the canvas the moment the shape turns <strong style="color:var(--ready)">green</strong>.</li>
+        <li>Clicking too early counts as a <strong style="color:var(--error)">false start</strong>.</li>
+        <li>Try to beat your best time over multiple rounds!</li>
+      </ul>
+    </div>
+
+    <button class="btn btn-danger" id="btn-reset-full" style="margin-top:auto;">Clear All Stats</button>
+
+  </aside>
+
+  <footer>Built with Three.js · Vanilla JS · Portfolio Piece &nbsp;·&nbsp; jctapia95@gmail.com</footer>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ════════════════════════════════════════════
+   STATE
+════════════════════════════════════════════ */
+const STATES = {
+  IDLE:        'idle',
+  WAITING:     'waiting',   // random delay before stimulus
+  REACT:       'react',     // show stimulus — player must click
+  RESULT:      'result',    // show result
+  FALSE_START: 'false_start',
+  ERROR:       'error',
+};
+
+let gameState   = STATES.IDLE;
+let waitTimer   = null;
+let stimulusAt  = 0;          // performance.now() when stimulus shown
+let attempts    = [];         // [{ms, false}] — valid attempts only
+let falseStarts = 0;
+
+/* ════════════════════════════════════════════
+   THREE.JS SCENE
+════════════════════════════════════════════ */
+const canvas = document.getElementById('three-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const scene  = new THREE.Scene();
+scene.background = new THREE.Color(0x0F172A);
+scene.fog = new THREE.FogExp2(0x0F172A, 0.08);
+
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+camera.position.set(0, 1.5, 6);
+camera.lookAt(0, 0, 0);
+
+// Lights
+const ambient = new THREE.AmbientLight(0x1e293b, 2);
+scene.add(ambient);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+dirLight.position.set(5, 8, 5);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(1024, 1024);
+scene.add(dirLight);
+
+const rimLight = new THREE.PointLight(0x3B82F6, 3, 12);
+rimLight.position.set(-4, 2, -2);
+scene.add(rimLight);
+
+const fillLight = new THREE.PointLight(0x10B981, 0, 8);
+fillLight.position.set(3, -1, 3);
+scene.add(fillLight);
+
+// Ground plane
+const groundGeo = new THREE.PlaneGeometry(20, 20);
+const groundMat = new THREE.MeshStandardMaterial({
+  color: 0x1E293B,
+  roughness: .9,
+  metalness: .1,
+});
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Grid lines on ground
+const gridHelper = new THREE.GridHelper(20, 20, 0x263348, 0x263348);
+gridHelper.position.y = -1.99;
+scene.add(gridHelper);
+
+// ── Central reaction object group ──
+const reactionGroup = new THREE.Group();
+scene.add(reactionGroup);
+
+// Material shared, colour driven by state
+const mainMat = new THREE.MeshStandardMaterial({
+  color: 0x3B82F6,
+  roughness: .25,
+  metalness: .6,
+  emissive: 0x000000,
+  emissiveIntensity: 0,
+});
+
+// Icosahedron (core)
+const icoGeo  = new THREE.IcosahedronGeometry(0.9, 1);
+const icoMesh = new THREE.Mesh(icoGeo, mainMat);
+icoMesh.castShadow = true;
+reactionGroup.add(icoMesh);
+
+// Outer ring: torus
+const torusMat = new THREE.MeshStandardMaterial({
+  color: 0x3B82F6,
+  roughness: .15,
+  metalness: .8,
+  emissive: 0x000000,
+  emissiveIntensity: 0,
+  transparent: true,
+  opacity: .8,
+});
+const torusGeo  = new THREE.TorusGeometry(1.6, .06, 16, 80);
+const torusMesh = new THREE.Mesh(torusGeo, torusMat);
+torusMesh.rotation.x = Math.PI / 2;
+reactionGroup.add(torusMesh);
+
+const torus2Geo  = new THREE.TorusGeometry(2.0, .04, 16, 80);
+const torus2Mesh = new THREE.Mesh(torus2Geo, torusMat.clone());
+torus2Mesh.rotation.x = Math.PI / 3;
+reactionGroup.add(torus2Mesh);
+
+// Floating satellite cubes
+const satMat = new THREE.MeshStandardMaterial({
+  color: 0x3B82F6,
+  roughness: .3,
+  metalness: .5,
+  emissive: 0x000000,
+  emissiveIntensity: 0,
+});
+
+const satellites = [];
+const SAT_COUNT = 6;
+for (let i = 0; i < SAT_COUNT; i++) {
+  const geo  = new THREE.BoxGeometry(.22, .22, .22);
+  const mesh = new THREE.Mesh(geo, satMat.clone());
+  mesh.castShadow = true;
+  const angle = (i / SAT_COUNT) * Math.PI * 2;
+  mesh.userData = { baseAngle: angle, radius: 2.6, speed: .6 + Math.random() * .4 };
+  reactionGroup.add(mesh);
+  satellites.push(mesh);
+}
+
+// Particle system (small dots floating around)
+const particleCount = 120;
+const particleGeo   = new THREE.BufferGeometry();
+const positions     = new Float32Array(particleCount * 3);
+const particleSpeeds = [];
+for (let i = 0; i < particleCount; i++) {
+  const theta = Math.random() * Math.PI * 2;
+  const phi   = Math.acos(2 * Math.random() - 1);
+  const r     = 3.5 + Math.random() * 2.5;
+  positions[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
+  positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+  positions[i * 3 + 2] = r * Math.cos(phi);
+  particleSpeeds.push((Math.random() - .5) * .002);
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+const particleMat = new THREE.PointsMaterial({
+  color: 0x3B82F6,
+  size: .05,
+  transparent: true,
+  opacity: .5,
+});
+const particles = new THREE.Points(particleGeo, particleMat);
+scene.add(particles);
+
+/* ────────────────────────────────────────────
+   Colour palette per game state
+──────────────────────────────────────────── */
+const PALETTE = {
+  [STATES.IDLE]:        { main: 0x3B82F6, emissive: 0x112244, emissiveInt: .3, fill: 0, rim: 0x3B82F6 },
+  [STATES.WAITING]:     { main: 0xF59E0B, emissive: 0x3D2800, emissiveInt: .4, fill: 0, rim: 0xF59E0B },
+  [STATES.REACT]:       { main: 0x10B981, emissive: 0x002D1A, emissiveInt: .8, fill: 3, rim: 0x10B981 },
+  [STATES.RESULT]:      { main: 0x3B82F6, emissive: 0x0a1930, emissiveInt: .4, fill: 0, rim: 0x3B82F6 },
+  [STATES.FALSE_START]: { main: 0xEF4444, emissive: 0x2D0000, emissiveInt: .6, fill: 0, rim: 0xEF4444 },
+  [STATES.ERROR]:       { main: 0xEF4444, emissive: 0x2D0000, emissiveInt: .6, fill: 0, rim: 0xEF4444 },
+};
+
+// Lerp colour targets
+let targetMainColor    = new THREE.Color(0x3B82F6);
+let targetEmissive     = new THREE.Color(0x112244);
+let targetEmissiveInt  = .3;
+let targetFillIntensity = 0;
+
+function applyPalette(state) {
+  const p = PALETTE[state] || PALETTE[STATES.IDLE];
+  targetMainColor.setHex(p.main);
+  targetEmissive.setHex(p.emissive);
+  targetEmissiveInt  = p.emissiveInt;
+  targetFillIntensity = p.fill;
+  particleMat.color.setHex(p.main);
+  rimLight.color.setHex(p.rim);
+}
+
+/* ════════════════════════════════════════════
+   ANIMATION LOOP
+════════════════════════════════════════════ */
+const clock = new THREE.Clock();
+
+function resizeRenderer() {
+  const wrap = document.getElementById('canvas-wrap');
+  const w    = wrap.clientWidth;
+  const h    = wrap.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+function lerpColor(mat_color, target, alpha) {
+  mat_color.r += (target.r - mat_color.r) * alpha;
+  mat_color.g += (target.g - mat_color.g) * alpha;
+  mat_color.b += (target.b - mat_color.b) * alpha;
+}
+
+let reactBurst = 0; // extra emissive burst on REACT state entry
+
+function tick() {
+  requestAnimationFrame(tick);
+  const t   = clock.getElapsedTime();
+  const dt  = clock.getDelta ? 0 : 0; // already consumed above via getElapsedTime
+  const lfa = .06; // lerp factor for colours
+
+  // Colour lerp
+  lerpColor(mainMat.color,    targetMainColor, lfa);
+  lerpColor(mainMat.emissive, targetEmissive,  lfa);
+  mainMat.emissiveIntensity += (targetEmissiveInt - mainMat.emissiveIntensity) * lfa;
+  fillLight.intensity       += (targetFillIntensity - fillLight.intensity)     * lfa;
+
+  // Sync torus / sat colours
+  torusMesh.material.color.copy(mainMat.color);
+  torusMesh.material.emissive.copy(mainMat.emissive);
+  torusMesh.material.emissiveIntensity = mainMat.emissiveIntensity;
+  torus2Mesh.material.color.copy(mainMat.color);
+  torus2Mesh.material.emissive.copy(mainMat.emissive);
+  torus2Mesh.material.emissiveIntensity = mainMat.emissiveIntensity;
+
+  const isReact   = gameState === STATES.REACT;
+  const isWaiting = gameState === STATES.WAITING;
+
+  // Core spin
+  const spinSpeed = isReact ? 2.2 : (isWaiting ? 1.2 : 0.5);
+  icoMesh.rotation.x = t * spinSpeed * .7;
+  icoMesh.rotation.y = t * spinSpeed;
+
+  // Scale pulse on REACT
+  const targetScale = isReact ? (1 + Math.sin(t * 8) * .05) : 1;
+  icoMesh.scale.setScalar(icoMesh.scale.x + (targetScale - icoMesh.scale.x) * .12);
+
+  // Torus rotation
+  torusMesh.rotation.z  = t * .4;
+  torus2Mesh.rotation.y = t * .28;
+  torus2Mesh.rotation.z = t * .18;
+
+  // Satellites orbit
+  satellites.forEach((s, i) => {
+    const angle = s.userData.baseAngle + t * s.userData.speed;
+    const r     = s.userData.radius;
+    s.position.x = Math.cos(angle) * r;
+    s.position.z = Math.sin(angle) * r;
+    s.position.y = Math.sin(t * .8 + i) * .5;
+    s.rotation.x = t * 1.2;
+    s.rotation.y = t * .8;
+    s.material.color.copy(mainMat.color);
+    s.material.emissive.copy(mainMat.emissive);
+    s.material.emissiveIntensity = mainMat.emissiveIntensity * .6;
+  });
+
+  // Group float
+  reactionGroup.position.y = Math.sin(t * .6) * .15;
+  reactionGroup.rotation.y = t * .08;
+
+  // Particles slow drift
+  const posAttr = particleGeo.attributes.position;
+  for (let i = 0; i < particleCount; i++) {
+    posAttr.array[i * 3 + 1] += particleSpeeds[i];
+    if (posAttr.array[i * 3 + 1] > 6) particleSpeeds[i] *= -1;
+    if (posAttr.array[i * 3 + 1] < -6) particleSpeeds[i] *= -1;
+  }
+  posAttr.needsUpdate = true;
+
+  // Camera gentle sway
+  camera.position.x = Math.sin(t * .12) * .3;
+  camera.position.y = 1.5 + Math.sin(t * .18) * .1;
+  camera.lookAt(0, 0, 0);
+
+  renderer.render(scene, camera);
+}
+
+resizeRenderer();
+new ResizeObserver(resizeRenderer).observe(document.getElementById('canvas-wrap'));
+tick();
+
+/* ════════════════════════════════════════════
+   UI HELPERS
+════════════════════════════════════════════ */
+const $stateBadge  = document.getElementById('state-badge');
+const $stateDot    = document.getElementById('state-dot');
+const $stateText   = document.getElementById('state-text');
+const $cueOverlay  = document.getElementById('cue-overlay');
+const $cueIcon     = document.getElementById('cue-icon');
+const $cueLabel    = document.getElementById('cue-label');
+const $cueSub      = document.getElementById('cue-sub');
+const $lastMs      = document.getElementById('last-ms');
+const $lastMsUnit  = document.getElementById('last-ms-unit');
+const $lastRating  = document.getElementById('last-rating');
+const $statCount   = document.getElementById('stat-count');
+const $statBest    = document.getElementById('stat-best');
+const $statAvg     = document.getElementById('stat-avg');
+const $historyList = document.getElementById('history-list');
+const $btnStart    = document.getElementById('btn-start');
+const $btnReset    = document.getElementById('btn-reset');
+const $btnResetFull= document.getElementById('btn-reset-full');
+
+const STATE_CONFIG = {
+  [STATES.IDLE]:        { text: 'Idle',        color: 'var(--text2)',    dotColor: '#64748b' },
+  [STATES.WAITING]:     { text: 'Waiting…',    color: 'var(--waiting)',  dotColor: '#F59E0B' },
+  [STATES.REACT]:       { text: 'React Now!',  color: 'var(--ready)',    dotColor: '#10B981' },
+  [STATES.RESULT]:      { text: 'Complete',    color: 'var(--result)',   dotColor: '#3B82F6' },
+  [STATES.FALSE_START]: { text: 'False Start', color: 'var(--error)',    dotColor: '#EF4444' },
+  [STATES.ERROR]:       { text: 'Error',       color: 'var(--error)',    dotColor: '#EF4444' },
+};
+
+const CUE_CONFIG = {
+  [STATES.IDLE]:        { icon: '⬡',  label: 'Ready to Test?',  sub: 'Press <strong>Start Game</strong> to begin a round.' },
+  [STATES.WAITING]:     { icon: '◉',  label: 'Get Ready…',      sub: 'A random delay is running. Stay focused!' },
+  [STATES.REACT]:       { icon: '▶',  label: 'Click Now!',       sub: 'Tap or click anywhere on this scene!' },
+  [STATES.RESULT]:      { icon: '✓',  label: '',                 sub: 'Press <strong>Start Game</strong> for another round.' },
+  [STATES.FALSE_START]: { icon: '✕',  label: 'Too Early!',       sub: 'Wait for the green signal before clicking.' },
+  [STATES.ERROR]:       { icon: '✕',  label: 'Error',            sub: 'Something went wrong. Please reset.' },
+};
+
+function renderRating(ms) {
+  if (ms < 150) return { text: 'Superhuman ⚡', color: '#10B981' };
+  if (ms < 200) return { text: 'Excellent!',    color: '#10B981' };
+  if (ms < 250) return { text: 'Great',         color: '#22d3ee' };
+  if (ms < 300) return { text: 'Good',          color: '#3B82F6' };
+  if (ms < 400) return { text: 'Average',       color: '#94A3B8' };
+  if (ms < 500) return { text: 'Slow',          color: '#F59E0B' };
+  return { text: 'Very Slow', color: '#EF4444' };
+}
+
+function setUI(state, extraLabel) {
+  const sc = STATE_CONFIG[state];
+  const cc = CUE_CONFIG[state];
+
+  $stateText.textContent = sc.text;
+  $stateBadge.style.color      = sc.color;
+  $stateBadge.style.background = sc.color + '22';
+  $stateDot.style.background   = sc.dotColor;
+  $stateDot.classList.toggle('pulsing', state === STATES.WAITING || state === STATES.REACT);
+
+  $cueIcon.textContent  = cc.icon;
+  $cueIcon.style.color  = sc.color;
+  $cueLabel.style.color = sc.color;
+  $cueLabel.textContent = extraLabel !== undefined ? extraLabel : cc.label;
+  $cueSub.innerHTML     = cc.sub;
+
+  $cueOverlay.style.opacity = '1';
+  $cueIcon.classList.remove('flash-in');
+  void $cueIcon.offsetWidth;
+  $cueIcon.classList.add('flash-in');
+}
+
+function updateStats() {
+  const valid = attempts;
+  $statCount.textContent = valid.length;
+
+  if (!valid.length) {
+    $statBest.textContent = '—';
+    $statAvg.textContent  = '—';
+    return;
+  }
+
+  const best = Math.min(...valid);
+  const avg  = Math.round(valid.reduce((a, b) => a + b, 0) / valid.length);
+  $statBest.textContent = best + ' ms';
+  $statAvg.textContent  = avg  + ' ms';
+}
+
+function addHistory(ms) {
+  const maxBar = Math.min(...attempts.length > 1 ? attempts : [ms]);
+  const worstInSession = Math.max(...attempts);
+
+  const item = document.createElement('div');
+  item.className = 'history-item flash-in';
+
+  const barWidth = Math.round((1 - (ms - maxBar) / (worstInSession - maxBar + 1)) * 100);
+  const rating   = renderRating(ms);
+
+  item.innerHTML = `
+    <span class="h-num">#${attempts.length}</span>
+    <span class="h-bar" style="width:${barWidth}%;background:${rating.color};opacity:.6"></span>
+    <span class="h-ms" style="color:${rating.color}">${ms} ms</span>
+  `;
+  $historyList.prepend(item);
+
+  // cap list
+  while ($historyList.children.length > 10) {
+    $historyList.removeChild($historyList.lastChild);
+  }
+}
+
+/* ════════════════════════════════════════════
+   GAME LOGIC
+════════════════════════════════════════════ */
+function setState(s) {
+  gameState = s;
+  applyPalette(s);
+  setUI(s);
+}
+
+function startRound() {
+  clearTimeout(waitTimer);
+  setState(STATES.WAITING);
+  $btnStart.textContent  = 'Cancel';
+  $btnStart.className    = 'btn btn-secondary';
+  $btnReset.disabled     = true;
+
+  const delay = 1000 + Math.random() * 4000; // 1–5 s
+  waitTimer = setTimeout(showStimulus, delay);
+}
+
+function showStimulus() {
+  setState(STATES.REACT);
+  stimulusAt = performance.now();
+}
+
+function cancelRound() {
+  clearTimeout(waitTimer);
+  setState(STATES.IDLE);
+  $btnStart.textContent = 'Start Game';
+  $btnStart.className   = 'btn btn-primary';
+  $btnReset.disabled    = !attempts.length;
+}
+
+function registerClick() {
+  if (gameState === STATES.WAITING) {
+    // false start
+    clearTimeout(waitTimer);
+    falseStarts++;
+    gameState = STATES.FALSE_START;
+    applyPalette(STATES.FALSE_START);
+    setUI(STATES.FALSE_START);
+    $lastMs.textContent   = '—';
+    $lastMsUnit.textContent = '';
+    $lastRating.textContent = `False start #${falseStarts} — wait for green!`;
+    $lastRating.style.color = 'var(--error)';
+    $btnStart.textContent  = 'Try Again';
+    $btnStart.className    = 'btn btn-primary';
+    $btnReset.disabled     = !attempts.length;
+    return;
+  }
+
+  if (gameState === STATES.REACT) {
+    const ms = Math.round(performance.now() - stimulusAt);
+    attempts.push(ms);
+    const rating = renderRating(ms);
+
+    gameState = STATES.RESULT;
+    applyPalette(STATES.RESULT);
+
+    // Update last result
+    $lastMs.textContent     = ms;
+    $lastMsUnit.textContent = ' ms';
+    $lastMs.style.color     = rating.color;
+    $lastRating.textContent = rating.text;
+    $lastRating.style.color = rating.color;
+    $lastMs.classList.remove('flash-in');
+    void $lastMs.offsetWidth;
+    $lastMs.classList.add('flash-in');
+
+    const cc = CUE_CONFIG[STATES.RESULT];
+    $cueIcon.textContent  = cc.icon;
+    $cueIcon.style.color  = rating.color;
+    $cueLabel.style.color = rating.color;
+    $cueLabel.textContent = ms + ' ms';
+    $cueSub.innerHTML     = cc.sub;
+    $cueIcon.classList.remove('flash-in');
+    void $cueIcon.offsetWidth;
+    $cueIcon.classList.add('flash-in');
+
+    updateStats();
+    addHistory(ms);
+
+    $stateText.textContent = 'Complete';
+    $stateBadge.style.color      = 'var(--result)';
+    $stateBadge.style.background = 'var(--result)22';
+    $stateDot.style.background   = '#3B82F6';
+    $stateDot.classList.remove('pulsing');
+
+    $btnStart.textContent = 'Play Again';
+    $btnStart.className   = 'btn btn-primary';
+    $btnReset.disabled    = false;
+    return;
+  }
+}
+
+function fullReset() {
+  clearTimeout(waitTimer);
+  attempts    = [];
+  falseStarts = 0;
+  gameState   = STATES.IDLE;
+  applyPalette(STATES.IDLE);
+  setUI(STATES.IDLE);
+  $lastMs.textContent      = '—';
+  $lastMsUnit.textContent  = '';
+  $lastRating.textContent  = 'Start a round to see your result';
+  $lastRating.style.color  = '';
+  $lastMs.style.color      = 'var(--result)';
+  $historyList.innerHTML   = '';
+  $btnStart.textContent    = 'Start Game';
+  $btnStart.className      = 'btn btn-primary';
+  $btnReset.disabled       = true;
+  updateStats();
+}
+
+/* ════════════════════════════════════════════
+   EVENT LISTENERS
+════════════════════════════════════════════ */
+$btnStart.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (gameState === STATES.WAITING) {
+    cancelRound();
+  } else {
+    startRound();
+  }
+});
+
+$btnReset.addEventListener('click', (e) => {
+  e.stopPropagation();
+  fullReset();
+});
+
+$btnResetFull.addEventListener('click', (e) => {
+  e.stopPropagation();
+  fullReset();
+});
+
+// Canvas click / tap — reaction input
+document.getElementById('canvas-wrap').addEventListener('click', (e) => {
+  if (gameState === STATES.WAITING || gameState === STATES.REACT) {
+    registerClick();
+  }
+});
+
+document.getElementById('canvas-wrap').addEventListener('touchend', (e) => {
+  if (gameState === STATES.WAITING || gameState === STATES.REACT) {
+    e.preventDefault();
+    registerClick();
+  }
+}, { passive: false });
+
+// Keyboard: spacebar as reaction key
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && (gameState === STATES.WAITING || gameState === STATES.REACT)) {
+    e.preventDefault();
+    registerClick();
+  }
+  if (e.code === 'Enter' && (gameState === STATES.IDLE || gameState === STATES.RESULT || gameState === STATES.FALSE_START)) {
+    startRound();
+  }
+});
+
+// Initial UI
+setState(STATES.IDLE);
+$btnReset.disabled = true;
+</script>
+</body>
+</html>
